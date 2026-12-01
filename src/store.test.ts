@@ -4,10 +4,10 @@
 // another process are reported on the next read (no predicted ids).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { StoreChangedError, captureSpark, listProblems, mutate, priorCheck, takeForeignSparkNote, updateSpark } from "./store.js";
+import { dirname, join } from "node:path";
+import { StoreChangedError, addProblem, captureSpark, listProblems, mutate, priorCheck, takeForeignSparkNote, updateSpark } from "./store.js";
 
 function scratchStore(): string {
   const dir = mkdtempSync(join(tmpdir(), "sevendpt-store-"));
@@ -110,4 +110,38 @@ test("a fresh store seeds only the problems seven-dpt still has open", () => {
   const tags = seeded.flatMap((p) => p.tags ?? []);
   assert.ok(!tags.includes("curation"), "the near-twelve cap is solved (addProblem refuses past it)");
   assert.ok(!tags.includes("storage"), "storage graduation was retired");
+});
+
+test("an unparseable store is moved aside with its bytes before the first write, a sound one is not", () => {
+  // Spark #74 (atelier 002/S12): load() fell back to an empty store and the next save renamed
+  // that over the corrupt file, so the incident erased its own evidence.
+  const path = scratchStore();
+  const dir = dirname(path);
+  const bad = readFileSync(path, "utf8").slice(0, 120); // a truncated store
+  writeFileSync(path, bad);
+  const r = addProblem({ title: "written after the corrupt load" });
+  assert.ok(r.problem, "the server still starts clean and writes");
+  const moved = readdirSync(dir).filter((f) => f.startsWith("store.json.corrupt-"));
+  assert.equal(moved.length, 1, `one quarantined copy: ${readdirSync(dir).join(", ")}`);
+  assert.equal(readFileSync(join(dir, moved[0]), "utf8"), bad, "it holds the corrupt bytes as they were");
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).problems.length, 1, "store.json is the new store");
+
+  // Must not fire: a sound store, read and written, leaves nothing beside it.
+  const good = scratchStore();
+  addProblem({ title: "a write over a sound store" });
+  listProblems(true);
+  assert.deepEqual(readdirSync(dirname(good)).filter((f) => f.includes("corrupt")), []);
+});
+
+test("a corrupt store that can't be moved aside is never written over", () => {
+  const path = scratchStore();
+  const bad = "{ truncated";
+  writeFileSync(path, bad);
+  chmodSync(dirname(path), 0o555); // the rename fails (EACCES); the file stays where it is
+  try {
+    assert.throws(() => addProblem({ title: "x" }), StoreChangedError);
+  } finally {
+    chmodSync(dirname(path), 0o755);
+  }
+  assert.equal(readFileSync(path, "utf8"), bad, "the corrupt bytes are still there");
 });

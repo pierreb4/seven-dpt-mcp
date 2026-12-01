@@ -258,7 +258,20 @@ function load(): DB {
     noteForeign(merged);
     return merged;
   } catch {
-    // Corrupt/partial file: start clean rather than crash the server.
+    // Corrupt/partial file: start clean rather than crash the server, but move the file aside
+    // first, so the next save can't rename the empty store over the only copy of the bytes
+    // (spark #74). With the mtime cleared, save() writes only once the file is gone: if the
+    // rename failed and it is still there, the save refuses (StoreChangedError) rather than
+    // overwrite it. ENOENT means another session moved it first.
+    loadedMtimeMs = null;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const aside = `${path}.corrupt-${stamp}`;
+    try {
+      renameSync(path, aside);
+      console.error(`seven-dpt: ${path} did not parse; moved to ${aside}, starting an empty store`);
+    } catch (e) {
+      console.error(`seven-dpt: ${path} did not parse and could not be moved aside (${(e as NodeJS.ErrnoException).code}); saves will refuse while it is there`);
+    }
     return emptyDB();
   }
 }
