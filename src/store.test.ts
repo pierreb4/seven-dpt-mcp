@@ -145,3 +145,14 @@ test("a corrupt store that can't be moved aside is never written over", () => {
   }
   assert.equal(readFileSync(path, "utf8"), bad, "the corrupt bytes are still there");
 });
+
+test("reads after a corrupt store was moved aside stay empty, never seeded", () => {
+  // The move leaves no store.json until a save; a read in between must not take that for a
+  // fresh install (load()'s seeded branch), or the next write saves a seeded store.
+  const path = scratchStore();
+  writeFileSync(path, "{ truncated");
+  assert.equal(listProblems(true).length, 0, "the corrupt read starts empty");
+  assert.equal(listProblems(true).length, 0, "the next read too, with only the .corrupt file there");
+  addProblem({ title: "after" });
+  assert.equal(listProblems(true).length, 1, "the first write saves the empty store plus its own record");
+});

@@ -231,7 +231,11 @@ function load(): DB {
   // not seeded: that is an incident to notice, not a fresh start to paper over.)
   if (!existsSync(path)) {
     loadedMtimeMs = null;
-    return seededDB();
+    // A moved-aside corrupt store (below) is not a fresh install: stay empty until a save.
+    const dir = dirname(path);
+    const name = `${basename(path)}.corrupt-`;
+    const quarantined = existsSync(dir) && readdirSync(dir).some((f) => f.startsWith(name));
+    return quarantined ? emptyDB() : seededDB();
   }
   try {
     loadedMtimeMs = statSync(path).mtimeMs;
