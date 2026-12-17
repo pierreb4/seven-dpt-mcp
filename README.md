@@ -111,7 +111,9 @@ emits ALERT markers a hook or `wakeCondition` (`fileMatches` on the output) can 
 
 ### Via npm (recommended)
 
-Published on npm — no build step. Register it for every project (user scope):
+Published on npm — no build step. The npm version is 0.1.5 (August 2026). Some of what this page
+describes is newer and needs a build from source until the next release, above all `--priors`, the
+refusal of stale saves, and the moving aside of a corrupt store. Register it for every project (user scope):
 
 ```bash
 claude mcp add --scope user seven-dpt -- npx -y seven-dpt-mcp
@@ -158,7 +160,9 @@ seeded ones — that's the bootstrap working, not noise.)
 
 ## Known MVP limits (intentional)
 
-- JSON file, last-write-wins (fine for one user).
+- One JSON file, for one user. Sessions can share it: a save made from a stale copy is refused,
+  so it can't drop another session's change, and a store that doesn't parse is moved aside as
+  `store.json.corrupt-<time>` rather than overwritten.
 - `evoke` matching is done by the connected model, not pre-ranked by embeddings.
 
 ## License
