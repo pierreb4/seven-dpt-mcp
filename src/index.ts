@@ -466,12 +466,14 @@ server.registerTool(
         ),
       costToOpen: z
         .number()
+        .min(0)
         .optional()
         .describe(
           "Rough EXPECTED effort to chase this spark to a verdict, on a consistent scale (e.g. minutes, or a 1-5 effort score). This is the Pandora 'cost to open' the spend-policy ranks on — the a-priori estimate is PRESERVED even after update_spark records the actual spend (unlike `cost`, which it refines).",
         ),
       cost: z
         .number()
+        .min(0)
         .optional()
         .describe("Legacy alias for costToOpen at capture time (kept for older callers). Prefer costToOpen."),
       wakeCondition: wakeConditionSchema
@@ -535,16 +537,19 @@ server.registerTool(
         ),
       costToOpen: z
         .number()
+        .min(0)
         .optional()
         .describe(
           "Revise the FORWARD cost-to-open estimate (uncommon — normally set once at capture). Resolution never changes it automatically.",
         ),
       cost: z
         .number()
+        .min(0)
         .optional()
         .describe("ACTUAL effort spent chasing it to a verdict (same scale as capture's estimate)."),
       value: z
         .number()
+        .min(0)
         .optional()
         .describe(
           "Graded payoff of the outcome: 0 if it failed or yielded nothing, higher for bigger wins (heavy-tailed). The reward signal the budget policy is fit on — log it for failures too.",
