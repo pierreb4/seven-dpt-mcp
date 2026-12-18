@@ -326,6 +326,10 @@ export function getProblem(id: number): { problem: Problem; sparks: Spark[] } | 
   return { problem, sparks };
 }
 
+export function getSpark(id: number): Spark | null {
+  return load().sparks.find((s) => s.id === id) ?? null;
+}
+
 // Sparks acted on (status past `pending`) but never given a graded `value` — the reward
 // channel left half-open. Surfaced in the ambient digest so they get closed out: an
 // ungraded outcome (especially an unlogged failure) is exactly what leaves problem #2's

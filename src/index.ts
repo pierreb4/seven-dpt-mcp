@@ -7,6 +7,7 @@ import {
   captureSpark,
   evaluateWake,
   getProblem,
+  getSpark,
   listProblems,
   priorCheck,
   sparksAwaitingGrade,
@@ -433,7 +434,8 @@ server.registerTool(
     title: "Capture a spark (approach motivation)",
     description:
       "Persist a candidate solution plus a concrete next step against a problem — the output of a successful evocation. This is the memory that lets long-running issues progress across sessions.",
-    inputSchema: {
+    // strict: an undeclared key is refused by name; a plain shape drops it and reports success.
+    inputSchema: z.object({
       problemId: z.number().int().describe("Which problem this advances"),
       trick: z.string().describe("The trick / stimulus that evoked it"),
       idea: z.string().describe("The candidate solution or insight"),
@@ -481,7 +483,7 @@ server.registerTool(
         .describe(
           "Optional: park this spark behind a computable gate from birth (captured now, actionable when X) — the ambient digest evaluates it and surfaces ripeness.",
         ),
-    },
+    }).strict(),
   },
   async ({ problemId, trick, idea, nextStep, prior, claimType, forbids, exhaustion, costToOpen, cost, wakeCondition }) => {
     const spark = captureSpark({ problemId, trick, idea, nextStep, prior, claimType, forbids, exhaustion, costToOpen, cost, wakeCondition });
@@ -504,7 +506,8 @@ server.registerTool(
     title: "Record a spark's outcome",
     description:
       "Record what happened when you acted on a spark — an outcome note, a new status (tried / worked / failed), and ideally the cost (effort spent) and value (graded payoff). LOG FAILURES TOO: 'most bets fail' is the premise of problem #2, so failed and zero-value outcomes are exactly the signal a spend-policy is learned from — recording only wins makes the history unusable. This outcome history is what lets the system learn when surfacing a dormant problem is worth the attention.",
-    inputSchema: {
+    // strict, as on capture_spark.
+    inputSchema: z.object({
       id: z.number().int().describe("Spark id"),
       outcome: z.string().optional().describe("What happened when you tried it"),
       status: z
@@ -515,7 +518,7 @@ server.registerTool(
         .number()
         .optional()
         .describe(
-          "NOT accepted: the stated-at-capture credence is IMMUTABLE (the calibration audit compares it to the realized outcome, so a post-hoc revision is exactly the hindsight it exists to catch). Declared here only so a passed value is refused VISIBLY instead of being stripped in silence — the stored prior is kept.",
+          "NOT accepted: the stated-at-capture credence is IMMUTABLE (the calibration audit compares it to the realized outcome, so a post-hoc revision is exactly the hindsight it exists to catch). Declared here only so the refusal can say why: a call that passes it returns an error and writes nothing.",
         ),
       claimType: z
         .enum(["universal", "existential-bounded"])
@@ -560,10 +563,17 @@ server.registerTool(
         .describe(
           "Park a HOLD/STOPped spark with its computable re-run trigger — the digest owns the wait (see wake_status). Pass null to clear; resolving worked/failed auto-clears.",
         ),
-    },
+    }).strict(),
   },
   async ({ id, outcome, status, prior, claimType, forbids, exhaustion, costToOpen, cost, value, wakeCondition }) => {
-    // `prior` never reaches the store (updateSpark does not take it) — it is destructured only to refuse it out loud.
+    // Refused before any write, so no other field of the call lands under an error reply.
+    if (prior !== undefined) {
+      const existing = getSpark(id);
+      const text = existing
+        ? `prior is immutable — stated at capture as ${existing.prior ?? "unset"}, and update_spark never revises it. Nothing was written; send the call again without prior.`
+        : `No spark #${id}.`;
+      return { content: [{ type: "text", text }], isError: true };
+    }
     const spark = updateSpark({ id, outcome, status, claimType, forbids, exhaustion, costToOpen, cost, value, wakeCondition });
     if (!spark) return { content: [{ type: "text", text: `No spark #${id}.` }], isError: true };
     const bits = [`status=${spark.status}`];
@@ -576,14 +586,10 @@ server.registerTool(
       (f) => ({ claimType, forbids, exhaustion })[f] !== undefined && spark[f] !== ({ claimType, forbids, exhaustion })[f],
     );
     const kept = refused.length ? `\n(write-once: ${refused.join(", ")} already set — kept the original)` : "";
-    const priorNote =
-      prior !== undefined
-        ? `\n(prior is immutable — stated at capture as ${spark.prior ?? "unset"} and kept; update_spark never revises it)`
-        : "";
     const tail = spark.outcome ? `, outcome: ${spark.outcome}` : "";
     const armed =
       wakeCondition != null && spark.wakeCondition ? `\n${fmtWakeArmed(spark.wakeCondition)}` : "";
-    return { content: [{ type: "text", text: `Updated spark #${spark.id}: ${bits.join(", ")}${tail}${kept}${priorNote}${armed}` }] };
+    return { content: [{ type: "text", text: `Updated spark #${spark.id}: ${bits.join(", ")}${tail}${kept}${armed}` }] };
   },
 );
 

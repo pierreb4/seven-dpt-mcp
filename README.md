@@ -23,8 +23,11 @@ runs inside the server, no API key.
 | `get_problem` | One problem + every spark (idea, next step, outcome) — the memory |
 | `evoke` | **The loop.** Feed it a trick; returns your problems + a scaffold walking evocation → transcendence → approach |
 | `capture_spark` | Persist a candidate idea + concrete next step against a problem (+ optional `costToOpen` — the forward effort estimate — `prior` — your stated p(works), immutable, for later calibration — and the claim-typing trio: `claimType` universal/existential-bounded, `forbids` — one observation the spark rules out — and `exhaustion` — when to abandon rather than re-park. All write-once) |
-| `update_spark` | Record a spark's outcome — status (tried/worked/failed), `cost` (actual effort spent), `value` (graded payoff, `0` for a miss). **Log failures too**; the zero-value outcomes are the signal a background-effort policy is learned from. Can backfill `claimType`/`forbids`/`exhaustion` while unset (write-once: never revises) |
+| `update_spark` | Record a spark's outcome — status (tried/worked/failed), `cost` (actual effort spent), `value` (graded payoff, `0` for a miss). **Log failures too**; the zero-value outcomes are the signal a background-effort policy is learned from. Can backfill `claimType`/`forbids`/`exhaustion` while unset (write-once: never revises). A `prior` here is an error and nothing is written |
 | `wake_status` | Evaluate every parked problem/spark's `wakeCondition` right now — ripeness, progress, per-atom current/target echoes |
+
+`capture_spark` and `update_spark` refuse a call that carries a key they don't declare: the reply is an
+error that names the key, and nothing is written.
 
 Storage: `~/.local/share/seven-dpt/store.json` (override with `SEVEN_DPT_DB`). One store,
 shared by every project = one brain.
