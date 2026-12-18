@@ -105,3 +105,20 @@ test("a cost given at capture is the estimate only; the actual stays unset until
     assert.equal(spark(2).costToOpen, 3, "the estimate is kept beside the actual");
   });
 });
+
+test("an update that sets a value or a verdict shows the stated prior beside it", async () => {
+  await withServer(async ({ call }) => {
+    // Must not fire: neither a value nor a verdict is set.
+    for (const args of [{ outcome: "half way" }, { status: "tried", cost: 2 }]) {
+      const r = await call("update_spark", { id: 1, ...args });
+      assert.doesNotMatch(r.text, /prior=/, JSON.stringify(args));
+    }
+    assert.match((await call("update_spark", { id: 1, value: 1 })).text, /value=1, prior=0\.3/);
+    assert.match((await call("update_spark", { id: 1, status: "failed", value: 0 })).text, /value=0, prior=0\.3/);
+    // A later note on the resolved spark sets neither, so it shows no prior.
+    assert.doesNotMatch((await call("update_spark", { id: 1, outcome: "a note" })).text, /prior=/);
+
+    await call("capture_spark", CAPTURE); // no prior stated
+    assert.match((await call("update_spark", { id: 2, status: "worked" })).text, /status=worked, prior=none/);
+  });
+});

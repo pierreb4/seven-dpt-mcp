@@ -569,6 +569,8 @@ server.registerTool(
     const bits = [`status=${spark.status}`];
     if (spark.cost !== null) bits.push(`cost=${spark.cost}`);
     if (spark.value !== null) bits.push(`value=${spark.value}`);
+    // The stated credence, shown when the outcome it is compared with is set.
+    if (value !== undefined || status === "worked" || status === "failed") bits.push(`prior=${spark.prior ?? "none"}`);
     // Write-once refusals must be VISIBLE: a silently-dropped backfill would read as saved.
     const refused = (["claimType", "forbids", "exhaustion"] as const).filter(
       (f) => ({ claimType, forbids, exhaustion })[f] !== undefined && spark[f] !== ({ claimType, forbids, exhaustion })[f],
