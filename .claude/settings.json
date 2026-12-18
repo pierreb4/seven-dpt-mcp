@@ -11,16 +11,6 @@
           }
         ]
       }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME\"/projects/atelier/handoff/announce.sh seven-dpt-mcp"
-          }
-        ]
-      }
     ]
   },
   "effortLevel": "medium"
