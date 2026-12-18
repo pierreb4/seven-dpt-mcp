@@ -71,7 +71,7 @@ function useStore(problems: unknown[], sparks: unknown[]): string {
 }
 
 test("any = max progress; ripe via a single atom, binding echoes the ripe atom", () => {
-  useStore([], [mkSpark(1, { value: 1 }), mkSpark(2, { value: 0 }), mkSpark(3), mkSpark(4), mkSpark(5)]);
+  useStore([], [mkSpark(1, { status: "worked", value: 1 }), mkSpark(2, { status: "failed", value: 0 }), mkSpark(3), mkSpark(4), mkSpark(5)]);
   const r = evaluateWake({
     summary: "s",
     any: [
@@ -83,8 +83,29 @@ test("any = max progress; ripe via a single atom, binding echoes the ripe atom",
   assert.equal(r.binding, "resolved sparks 2/2");
 });
 
+test("resolvedSparkCount counts a worked/failed status, not a value", () => {
+  useStore(
+    [],
+    [
+      mkSpark(1, { status: "worked", value: 1 }),
+      mkSpark(2, { status: "failed" }), // a verdict with no value yet: resolved
+      mkSpark(3, { status: "tried", value: 2 }), // an interim payoff: not a verdict
+      mkSpark(4, { value: 1 }),
+    ],
+  );
+  const r = evaluateWake({ summary: "s", all: [{ signal: "resolvedSparkCount", gte: 4 }] });
+  assert.equal(r.binding, "resolved sparks 2/4");
+  // One definition: the sparks the count takes are the ones resolvedAt is stamped on.
+  assert.equal(updateSpark({ id: 3, value: 3 })!.resolvedAt, null);
+  assert.ok(updateSpark({ id: 3, status: "worked" })!.resolvedAt);
+  assert.equal(
+    evaluateWake({ summary: "s", all: [{ signal: "resolvedSparkCount", gte: 4 }] }).binding,
+    "resolved sparks 3/4",
+  );
+});
+
 test("all = min progress; binding is the weakest link", () => {
-  useStore([], [mkSpark(1, { value: 1 }), mkSpark(2, { value: 0 }), mkSpark(3), mkSpark(4), mkSpark(5)]);
+  useStore([], [mkSpark(1, { status: "worked", value: 1 }), mkSpark(2, { status: "failed", value: 0 }), mkSpark(3), mkSpark(4), mkSpark(5)]);
   const r = evaluateWake({
     summary: "s",
     all: [
@@ -98,7 +119,7 @@ test("all = min progress; binding is the weakest link", () => {
 });
 
 test("a manual atom turns full numeric ripeness into manual-gate, never ripe", () => {
-  useStore([], [mkSpark(1, { value: 1 })]);
+  useStore([], [mkSpark(1, { status: "worked", value: 1 })]);
   const r = evaluateWake({
     summary: "s",
     all: [

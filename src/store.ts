@@ -75,7 +75,7 @@ export interface Spark {
 
 export type WakeAtom =
   | { signal: "sparkCount"; gte: number } // total sparks in the store
-  | { signal: "resolvedSparkCount"; gte: number } // sparks with a graded value
+  | { signal: "resolvedSparkCount"; gte: number } // sparks with a worked/failed status (a value on a `tried` one is interim)
   | { signal: "openProblemCount"; gte: number } // for cap-drift style triggers
   | { signal: "date"; onOrAfter: string } // "YYYY-MM-DD" not-before gate (UTC)
   | { signal: "fileLines"; path: string; gte: number } // non-empty lines in a file
@@ -368,7 +368,7 @@ function wilson(k: number, n: number, z = 1.96): [number, number] {
 
 export function priorCheck(): PriorCheck | null {
   const rows = load()
-    .sparks.filter((s) => typeof s.prior === "number" && (s.status === "worked" || s.status === "failed"))
+    .sparks.filter((s) => typeof s.prior === "number" && isResolved(s))
     .sort((a, b) => a.id - b.id);
   if (rows.length === 0) return null;
   const n = rows.length;
@@ -542,12 +542,12 @@ export function updateSpark(input: {
   if (input.value !== undefined) spark.value = input.value;
   if (input.wakeCondition !== undefined) spark.wakeCondition = input.wakeCondition;
   // Stamp resolution time once, when the spark first reaches a terminal verdict (for lag).
-  if ((spark.status === "worked" || spark.status === "failed") && spark.resolvedAt === null) {
+  if (isResolved(spark) && spark.resolvedAt === null) {
     spark.resolvedAt = now();
   }
   // Resolution unparks: a terminal verdict makes any wake condition moot (set-wake +
   // resolve in one call therefore resolves — predictable over clever).
-  if (spark.status === "worked" || spark.status === "failed") spark.wakeCondition = null;
+  if (isResolved(spark)) spark.wakeCondition = null;
   spark.updatedAt = now();
   save(db);
   return spark;
@@ -561,6 +561,11 @@ const MAX_WAKE_FILE = 10 * 1024 * 1024;
 
 function expandPath(p: string): string {
   return p.startsWith("~/") ? join(homedir(), p.slice(2)) : p;
+}
+
+// Resolved = a terminal verdict, the same test that stamps resolvedAt and unparks a spark.
+function isResolved(s: Spark): boolean {
+  return s.status === "worked" || s.status === "failed";
 }
 
 function numAtom(label: string, current: number, target: number): AtomReadout {
@@ -592,7 +597,7 @@ function evalAtom(atom: WakeAtom, db: DB): AtomReadout {
     case "sparkCount":
       return numAtom("sparks", db.sparks.length, atom.gte);
     case "resolvedSparkCount":
-      return numAtom("resolved sparks", db.sparks.filter((s) => s.value !== null).length, atom.gte);
+      return numAtom("resolved sparks", db.sparks.filter(isResolved).length, atom.gte);
     case "openProblemCount":
       return numAtom("open problems", db.problems.filter((p) => p.status === "open").length, atom.gte);
     case "date": {
