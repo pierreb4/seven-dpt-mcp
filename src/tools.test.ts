@@ -89,3 +89,19 @@ test("a negative cost, costToOpen or value is refused and nothing is written; 0 
     assert.equal(spark(1).value, 0);
   });
 });
+
+test("a cost given at capture is the estimate only; the actual stays unset until an update", async () => {
+  await withServer(async ({ call, spark }) => {
+    await call("capture_spark", { ...CAPTURE, cost: 3 });
+    assert.equal(spark(2).costToOpen, 3);
+    assert.equal(spark(2).cost, null, "cost is the actual, and nothing was spent yet");
+
+    await call("capture_spark", { ...CAPTURE, costToOpen: 4, cost: 3 });
+    assert.equal(spark(3).costToOpen, 4, "costToOpen wins over its alias");
+    assert.equal(spark(3).cost, null);
+
+    await call("update_spark", { id: 2, status: "worked", cost: 7 });
+    assert.equal(spark(2).cost, 7);
+    assert.equal(spark(2).costToOpen, 3, "the estimate is kept beside the actual");
+  });
+});

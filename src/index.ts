@@ -469,13 +469,13 @@ server.registerTool(
         .min(0)
         .optional()
         .describe(
-          "Rough EXPECTED effort to chase this spark to a verdict, on a consistent scale (e.g. minutes, or a 1-5 effort score). This is the Pandora 'cost to open' the spend-policy ranks on — the a-priori estimate is PRESERVED even after update_spark records the actual spend (unlike `cost`, which it refines).",
+          "Rough EXPECTED effort to chase this spark to a verdict, on a consistent scale (e.g. minutes, or a 1-5 effort score). This is the Pandora 'cost to open' the spend-policy ranks on — the a-priori estimate is PRESERVED even after update_spark records the actual spend in `cost`.",
         ),
       cost: z
         .number()
         .min(0)
         .optional()
-        .describe("Legacy alias for costToOpen at capture time (kept for older callers). Prefer costToOpen."),
+        .describe("Legacy alias for costToOpen at capture time (kept for older callers): stored as costToOpen, ignored when costToOpen is given. The ACTUAL cost is set with update_spark. Prefer costToOpen."),
       wakeCondition: wakeConditionSchema
         .optional()
         .describe(

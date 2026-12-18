@@ -54,11 +54,11 @@ export interface Spark {
   // existential is unkillable-in-practice. WRITE-ONCE.
   exhaustion: string | null;
   // FORWARD estimate of the effort to chase this spark to a verdict, set at capture and PRESERVED:
-  // update_spark refines `cost` to the realized spend but never touches this. It is the Pandora/
+  // update_spark sets `cost` to the realized spend but never touches this. It is the Pandora/
   // Gittins "cost to open the box" the spend-policy ranks on — kept separate so resolving a spark
   // cannot overwrite its a-priori estimate. null until logged; analysis falls back to `cost` when absent.
   costToOpen: number | null;
-  cost: number | null; // effort to chase this spark to a verdict — refined to the ACTUAL on update_spark
+  cost: number | null; // ACTUAL effort spent chasing this spark — null until update_spark sets it
   value: number | null; // graded payoff: 0 if it failed / yielded nothing, higher for bigger wins
   resolvedAt: string | null; // when status first reached worked/failed — for resolution lag
   // Parked-spark re-run trigger (a probe STOPped/HOLD with a stated wake), evaluated by the
@@ -491,10 +491,11 @@ export function captureSpark(input: {
     forbids: input.forbids ?? null,
     exhaustion: input.exhaustion ?? null,
     // The a-priori estimate IS the forward cost-to-open; keep it in its own field so a later
-    // update_spark that refines `cost` to the realized spend can't destroy it. Accept the legacy
-    // `cost` arg as the estimate too, for callers written before costToOpen existed.
+    // update_spark that sets `cost` to the realized spend can't destroy it. Accept the legacy
+    // `cost` arg as the estimate too, for callers written before costToOpen existed; it goes
+    // here only, or an estimate would read as an actual.
     costToOpen: input.costToOpen ?? input.cost ?? null,
-    cost: input.cost ?? null,
+    cost: null, // the ACTUAL: unknown until update_spark sets it
     value: null,
     resolvedAt: null,
     // A spark can be born parked behind a gate (captured now, actionable when X) — the
