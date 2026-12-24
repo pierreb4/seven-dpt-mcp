@@ -79,15 +79,23 @@ def readings():
         out.append((r['ts'], reset, r['weekly_all_pct'], r['weekly_model_pct']))
     return out
 
+FAMS = ('fable-5-2', 'fable-5-1', 'fable', 'opus-5-6', 'opus-5-5', 'opus', 'sonnet-5-6', 'sonnet-5-5', 'sonnet', 'haiku')
+KNOWN = {'fable-5', 'opus-5', 'sonnet-5'}  # ids a bare row is meant for; any other id on one is printed (own_row)
+
 def fam(m):
-    for f in ('fable-5-1', 'fable', 'opus-5-5', 'opus', 'sonnet', 'haiku'):
+    for f in FAMS:
         if f in m: return f
     return 'other'
 
+def own_row(m):
+    f = fam(m)
+    return f == 'haiku' or m == '<synthetic>' or m.split('[')[0] in KNOWN or (f != 'other' and '-' in f)
+
 # $/MTok per field (in, cw5m, cw1h, cr, out). API = list rates as tokmeter carries them.
 def api(b, cr=None): return (b, b * 1.25, b * 2, b * 0.1 if cr is None else cr, b * 5)
-API = {'fable-5-1': api(10), 'fable': api(10), 'opus-5-5': api(4, 0.2), 'opus': api(5),
-       'sonnet': api(2), 'haiku': api(1), 'other': api(5)}
+# 2026-12-24: rows for the ids since 11-09 (pricing page). Until then opus-5-6 was priced as Opus 5, fable-5-2 as Fable 5.
+API = {'fable-5-2': api(8, 0.2), 'fable-5-1': api(10), 'fable': api(10), 'opus-5-6': api(4, 0.2), 'opus-5-5': api(4, 0.2), 'opus': api(5),
+       'sonnet-5-6': api(2, 0.1), 'sonnet-5-5': api(2, 0.1), 'sonnet': api(2), 'haiku': api(1), 'other': api(5)}
 HYP = {
     'H0 api, fable-5-1 cr 1.00 (tokmeter to 09-23)': API,
     'H1 api, fable-5-1 cr 0.25 (pricing page)': {**API, 'fable-5-1': api(10, 0.25)},
@@ -123,6 +131,8 @@ def main():
     print(f"usage since {SINCE}: {len(ev)} deduped responses")
     print("raw/dedup (tokmeter-style overcount): " +
           "  ".join(f"{k} x{raw[k] / ded[k]:.2f}" for k in F if ded[k]))
+    odd = collections.Counter(m for _, m, _ in ev if not own_row(m))
+    if odd: print("ids with no row of their own, priced as: " + "  ".join(f"{m} -> {fam(m)} ({n})" for m, n in odd.most_common()))
     rs = readings()
     wins = collections.defaultdict(list)
     for ts, reset, a, m in rs: wins[reset].append((ts, a, m))
@@ -157,7 +167,7 @@ def main():
             cells = "  ".join(f"{d}: K={k:7.1f} R2={r2:.3f} rmse={e:4.1f} n={n}" for d, k, r2, e, n in rows)
             print(f"  {h:44} K max/min x{spread:4.2f} | {cells}")
 
-BASE = {'fable-5-1': 10, 'fable': 10, 'opus-5-5': 4, 'opus': 5, 'sonnet': 2, 'haiku': 1, 'other': 5}
+BASE = {f: r[0] for f, r in API.items()}
 
 def feats(agg):
     """(cr, cw, out) in $-at-base-input-rate; input tokens ride with cw (both prompt-side, <0.5%)."""
